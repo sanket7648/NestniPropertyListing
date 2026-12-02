@@ -393,7 +393,7 @@
         return;
       }
 
-      overlay.innerHTML = step.arrows.map((a) => {
+      overlay.innerHTML = step.arrows.map((a, index) => {
         const isCoral = a.tone === 'coral';
         const pillBg = isCoral
           ? 'bg-[#FF5A36] text-white border-[#FF5A36]'
@@ -402,7 +402,7 @@
 
         if (a.dir === 'right') {
           return `
-            <div class="flex items-center gap-1.5 absolute ${a.posClass} anim-bounce-right">
+            <div data-callout-index="${index}" class="flex items-center gap-1.5 absolute ${a.posClass} anim-bounce-right">
               <div class="px-2.5 py-1.5 rounded-xl shadow-lg border ${pillBg} text-right max-w-[148px]">
                 <p class="text-[11px] font-bold leading-tight">${a.label}</p>
                 <p class="text-[10px] opacity-90 leading-tight mt-0.5">${a.sub}</p>
@@ -415,7 +415,7 @@
         }
 
         return `
-          <div class="flex items-center gap-1.5 absolute ${a.posClass} anim-bounce-left">
+          <div data-callout-index="${index}" class="flex items-center gap-1.5 absolute ${a.posClass} anim-bounce-left">
             <svg class="w-6 h-6 ${arrowColor} shrink-0 drop-shadow" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m6-6l-6 6 6 6"/>
             </svg>
@@ -426,6 +426,33 @@
           </div>
         `;
       }).join('');
+
+      const callouts = [...overlay.querySelectorAll('[data-callout-index]')];
+      const targets = [...document.querySelectorAll('#phoneViewport .target-highlight')];
+      const alignCallouts = () => {
+        const overlayRect = overlay.getBoundingClientRect();
+        callouts.forEach((callout, index) => {
+          const target = targets[index];
+          if (!target || !overlay.contains(callout)) return;
+
+          const targetRect = target.getBoundingClientRect();
+          const calloutRect = callout.getBoundingClientRect();
+          const centeredTop = targetRect.top + targetRect.height / 2
+            - overlayRect.top - calloutRect.height / 2;
+          callout.style.top = `${Math.max(0, centeredTop)}px`;
+          callout.style.bottom = 'auto';
+        });
+      };
+
+      const transitionStartedAt = performance.now();
+      const trackCalloutsDuringTransition = () => {
+        if (!overlay.isConnected || !callouts.some((callout) => overlay.contains(callout))) return;
+        alignCallouts();
+        if (performance.now() - transitionStartedAt < 700) {
+          requestAnimationFrame(trackCalloutsDuringTransition);
+        }
+      };
+      requestAnimationFrame(trackCalloutsDuringTransition);
     }
 
     function renderDetailCard(step) {
