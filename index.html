@@ -423,9 +423,8 @@
             const headerWidth = iconLeft - labelRight;
             if (headerWidth >= 95) {
               const calloutWidth = callouts[1].getBoundingClientRect().width;
-              if (headerWidth < calloutWidth) {
-                callouts[1].style.width = `${headerWidth}px`;
-              }
+              callouts[1].style.width = `${Math.min(headerWidth, calloutWidth)}px`;
+              callouts[1].style.padding = '8px';
               headerBluePlacement = { left: labelRight, top: 6 };
             }
           }
