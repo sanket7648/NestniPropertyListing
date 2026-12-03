@@ -63,28 +63,13 @@
       transition: all 0.3s ease;
     }
 
-    /* Directional arrow bounce */
-    @keyframes arrowBounceLeft {
-      0%, 100% { transform: translateX(0); }
-      50% { transform: translateX(-7px); }
-    }
-    @keyframes arrowBounceRight {
-      0%, 100% { transform: translateX(0); }
-      50% { transform: translateX(6px); }
-    }
-    @keyframes arrowBounceDown {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(6px); }
-    }
-    @keyframes arrowBounceUp {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-6px); }
+    @keyframes connectorFlow {
+      to { stroke-dashoffset: -14; }
     }
 
-    .anim-bounce-left { animation: arrowBounceLeft 1.1s infinite ease-in-out; }
-    .anim-bounce-right { animation: arrowBounceRight 1.1s infinite ease-in-out; }
-    .anim-bounce-down { animation: arrowBounceDown 1.1s infinite ease-in-out; }
-    .anim-bounce-up { animation: arrowBounceUp 1.1s infinite ease-in-out; }
+    .callout-connector {
+      animation: connectorFlow 1.1s linear infinite;
+    }
 
     /* Screen transition */
     @keyframes screenFadeSlide {
@@ -140,6 +125,33 @@
       display: none;
     }
 
+    .callout-oval {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: max-content;
+      max-width: min(220px, calc(100vw - 56px));
+      min-height: 58px;
+      padding: 14px 22px 12px;
+      border: 2px dotted rgba(255, 255, 255, 0.95);
+      border-radius: 9999px;
+      background-color: var(--callout-fill);
+      filter: drop-shadow(0 3px 4px rgba(16, 42, 46, 0.24));
+    }
+
+    .callout-copy {
+      max-width: 100%;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .callout-connector {
+        animation: none;
+      }
+    }
+
     /* Confetti / celebration float */
     @keyframes floatBadge {
       0%, 100% { transform: translateY(0px); }
@@ -168,8 +180,8 @@
           <!-- Content injected dynamically by JS -->
         </div>
 
-        <!-- Floating Directional Arrow + Message Layer (Placed strictly in open outer margins/gaps so no UI text or control is covered) -->
-        <div id="calloutOverlayLayer" class="pointer-events-none absolute inset-0 z-30">
+        <!-- Floating directional arrows and cloud-shaped instructions, constrained to the phone screen -->
+        <div id="calloutOverlayLayer" class="pointer-events-none absolute left-[6px] right-[6px] top-[26px] bottom-[6px] z-30 overflow-hidden">
           <!-- Dynamic directional arrows & labels injected per step -->
         </div>
       </div>
@@ -183,7 +195,7 @@
   </main>
 
   <script>
-    // Complete 10-Stage Data Model with accurate target coordinates, messages, and zero-overlap placement
+    // Complete 10-stage walkthrough data with target-linked messages
     const walkthroughSteps = [
       {
         id: 1,
@@ -192,8 +204,6 @@
         bannerAction: "Launch the 5-step property wizard from Home",
         arrows: [
           {
-            posClass: "top-[168px] -right-[142px] sm:-right-[165px]",
-            dir: "left",
             label: "Tap '+ Add first property'",
             sub: "Starts Step 1",
             tone: "coral"
@@ -207,15 +217,11 @@
         bannerAction: "Fill Property name, Address line 1, Locality & City",
         arrows: [
           {
-            posClass: "top-[158px] -right-[148px] sm:-right-[172px]",
-            dir: "left",
             label: "Enter Property Name",
             sub: "e.g., Advant Complex",
             tone: "coral"
           },
           {
-            posClass: "bottom-[54px] -right-[134px] sm:-right-[156px]",
-            dir: "left",
             label: "Click Continue",
             sub: "Proceed to Step 2",
             tone: "emerald"
@@ -229,8 +235,6 @@
         bannerAction: "Choose the matching asset category from the dropdown",
         arrows: [
           {
-            posClass: "top-[225px] -right-[144px] sm:-right-[168px]",
-            dir: "left",
             label: "Select 'Building'",
             sub: "Or Apartment / PG / Villa",
             tone: "coral"
@@ -244,8 +248,6 @@
         bannerAction: "Toggle 'Not rented' → 'For rent' if leased as a whole",
         arrows: [
           {
-            posClass: "top-[175px] -right-[146px] sm:-right-[170px]",
-            dir: "left",
             label: "Switch to 'For rent'",
             sub: "Gets own tenant & rent",
             tone: "coral"
@@ -259,8 +261,6 @@
         bannerAction: "Tap '+ Add' next to Common facilities",
         arrows: [
           {
-            posClass: "top-[246px] -right-[142px] sm:-right-[165px]",
-            dir: "left",
             label: "Tap '+ Add' Facilities",
             sub: "Lift, Parking & more",
             tone: "coral"
@@ -274,15 +274,11 @@
         bannerAction: "Adjust Lift, Service lift & Parking counts, then tap Done",
         arrows: [
           {
-            posClass: "top-[245px] -right-[148px] sm:-right-[170px]",
-            dir: "left",
             label: "Adjust Counts (+/-)",
             sub: "Lift, Service lift, Parking",
             tone: "coral"
           },
           {
-            posClass: "bottom-[14px] -right-[126px] sm:-right-[146px]",
-            dir: "left",
             label: "Tap 'Done'",
             sub: "Save amenities",
             tone: "emerald"
@@ -296,15 +292,11 @@
         bannerAction: "Set Floor, count 5, prefix 'Floor' → Create 5 rental spaces",
         arrows: [
           {
-            posClass: "top-[235px] -right-[146px] sm:-right-[168px]",
-            dir: "left",
             label: "Enter Count & Prefix",
             sub: "Generates Floor 1 → 5",
             tone: "coral"
           },
           {
-            posClass: "top-[386px] -right-[146px] sm:-right-[168px]",
-            dir: "left",
             label: "Tap 'Create 5 spaces'",
             sub: "Adds all floors at once",
             tone: "emerald"
@@ -318,22 +310,16 @@
         bannerAction: "Select 'By meter' (top-right), set ₹10/kWh + ₹100 base",
         arrows: [
           {
-            posClass: "top-[214px] -right-[148px] sm:-right-[172px]",
-            dir: "left",
             label: "Pick 'By meter' (Right)",
             sub: "Top-right billing option",
             tone: "coral"
           },
           {
-            posClass: "top-[325px] -right-[146px] sm:-right-[170px]",
-            dir: "left",
             label: "Enter Rate & Base",
             sub: "₹10/kWh + ₹100/mo",
             tone: "coral"
           },
           {
-            posClass: "bottom-[58px] -left-[144px] sm:-left-[168px]",
-            dir: "right",
             label: "Separate charges",
             sub: "Keep rent & bills split",
             tone: "emerald"
@@ -347,15 +333,11 @@
         bannerAction: "Set ₹15,000/mo & Deposit; preview ₹15,100 monthly bill",
         arrows: [
           {
-            posClass: "top-[238px] -right-[146px] sm:-right-[170px]",
-            dir: "left",
             label: "Enter ₹15,000 Rent",
             sub: "Plus security deposit",
             tone: "coral"
           },
           {
-            posClass: "top-[378px] -right-[146px] sm:-right-[170px]",
-            dir: "left",
             label: "Auto-Calculated Bill",
             sub: "₹15,100 + metered use",
             tone: "emerald"
@@ -369,8 +351,6 @@
         bannerAction: "Check summary cards and tap 'Finish setup' to publish",
         arrows: [
           {
-            posClass: "bottom-[14px] -right-[144px] sm:-right-[166px]",
-            dir: "left",
             label: "Tap 'Finish setup'",
             sub: "Publishes Advant Complex",
             tone: "emerald"
@@ -390,39 +370,20 @@
       if (!overlay) return;
       if (showCompletedOverlay || !step.arrows || !step.arrows.length) {
         overlay.innerHTML = '';
+        overlay.classList.remove('invisible');
         return;
       }
 
-      overlay.innerHTML = step.arrows.map((a, index) => {
+      overlay.classList.add('invisible');
+      overlay.innerHTML = '<svg id="calloutConnectors" class="absolute inset-0 z-0 h-full w-full" aria-hidden="true"></svg>'
+        + step.arrows.map((a, index) => {
         const isCoral = a.tone === 'coral';
-        const pillBg = isCoral
-          ? 'bg-[#FF5A36] text-white border-[#FF5A36]'
-          : 'bg-[#0B6E5B] text-white border-[#0B6E5B]';
-        const arrowColor = isCoral ? 'text-[#FF5A36]' : 'text-[#0B6E5B]';
-
-        if (a.dir === 'right') {
-          return `
-            <div data-callout-index="${index}" class="flex items-center gap-1.5 absolute ${a.posClass} anim-bounce-right">
-              <div class="px-2.5 py-1.5 rounded-xl shadow-lg border ${pillBg} text-right max-w-[148px]">
+        return `
+          <div data-callout-index="${index}" class="callout-oval absolute left-0 top-0 z-10 text-white text-center" style="--callout-fill: ${isCoral ? '#b85f28' : '#183147'}">
+              <div class="callout-copy relative z-10">
                 <p class="text-[11px] font-bold leading-tight">${a.label}</p>
                 <p class="text-[10px] opacity-90 leading-tight mt-0.5">${a.sub}</p>
               </div>
-              <svg class="w-6 h-6 ${arrowColor} shrink-0 drop-shadow" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/>
-              </svg>
-            </div>
-          `;
-        }
-
-        return `
-          <div data-callout-index="${index}" class="flex items-center gap-1.5 absolute ${a.posClass} anim-bounce-left">
-            <svg class="w-6 h-6 ${arrowColor} shrink-0 drop-shadow" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m6-6l-6 6 6 6"/>
-            </svg>
-            <div class="px-2.5 py-1.5 rounded-xl shadow-lg border ${pillBg} text-left max-w-[152px]">
-              <p class="text-[11px] font-bold leading-tight">${a.label}</p>
-              <p class="text-[10px] opacity-90 leading-tight mt-0.5">${a.sub}</p>
-            </div>
           </div>
         `;
       }).join('');
@@ -431,28 +392,140 @@
       const targets = [...document.querySelectorAll('#phoneViewport .target-highlight')];
       const alignCallouts = () => {
         const overlayRect = overlay.getBoundingClientRect();
+        const viewport = document.getElementById('phoneViewport');
+        const connectorSvg = overlay.querySelector('#calloutConnectors');
+        if (!viewport || !connectorSvg) return;
+
+        const hasArea = (rect) => rect.width > 0 && rect.height > 0
+          && rect.right > overlayRect.left && rect.left < overlayRect.right
+          && rect.bottom > overlayRect.top && rect.top < overlayRect.bottom;
+        const textAndControlElements = [...viewport.querySelectorAll('*')].filter((element) => {
+          const hasOwnText = element.children.length === 0 && element.textContent.trim();
+          const isControl = element.matches('button, input, select, textarea, [role="button"], label, h1, h2, h3, p');
+          return hasOwnText || isControl;
+        });
+        // Prefer visible gaps without hiding existing instructions or controls.
+        const obstacles = textAndControlElements
+          .map((element) => {
+            const rect = element.getBoundingClientRect();
+            const weight = element.matches('button, input, select, textarea, [role="button"]') ? 1000 : 20;
+            return { rect, weight };
+          })
+          .filter(({ rect }) => hasArea(rect));
+        targets.forEach((target) => {
+          const rect = target.getBoundingClientRect();
+          if (hasArea(rect)) obstacles.push({ rect, weight: 1000 });
+        });
+        const occupiedClouds = [];
+        const connectorPaths = [];
+        const overlapArea = (a, b) => {
+          const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+          const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+          return width * height;
+        };
+        const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
         callouts.forEach((callout, index) => {
           const target = targets[index];
           if (!target || !overlay.contains(callout)) return;
 
           const targetRect = target.getBoundingClientRect();
           const calloutRect = callout.getBoundingClientRect();
-          const centeredTop = targetRect.top + targetRect.height / 2
-            - overlayRect.top - calloutRect.height / 2;
-          callout.style.top = `${Math.max(0, centeredTop)}px`;
+          const maxLeft = Math.max(6, overlayRect.width - calloutRect.width - 6);
+          const maxTop = Math.max(6, overlayRect.height - calloutRect.height - 6);
+          const targetCenterX = clamp(targetRect.left + targetRect.width / 2 - overlayRect.left, 0, overlayRect.width);
+          const targetCenterY = clamp(targetRect.top + targetRect.height / 2 - overlayRect.top, 0, overlayRect.height);
+          const candidateLefts = callouts.length > 1
+            ? [...new Set([6, maxLeft])]
+            : [...new Set([6, maxLeft / 2 + 3, maxLeft])];
+          const candidateTops = [];
+          for (let top = 6; top <= maxTop; top += 16) {
+            candidateTops.push(top);
+          }
+          candidateTops.push(maxTop, clamp(targetCenterY - calloutRect.height / 2, 6, maxTop));
+
+          let bestCandidate = { left: 6, top: 6, score: Infinity };
+          candidateTops.forEach((top) => candidateLefts.forEach((left) => {
+            const candidate = {
+              left: overlayRect.left + left,
+              top: overlayRect.top + top,
+              right: overlayRect.left + left + calloutRect.width,
+              bottom: overlayRect.top + top + calloutRect.height
+            };
+            const area = calloutRect.width * calloutRect.height;
+            let score = Math.hypot(left + calloutRect.width / 2 - targetCenterX, top + calloutRect.height / 2 - targetCenterY)
+              / Math.hypot(overlayRect.width, overlayRect.height);
+            obstacles.forEach(({ rect, weight }) => {
+              score += overlapArea(candidate, rect) / area * weight * 20;
+            });
+            occupiedClouds.forEach((cloud) => {
+              score += overlapArea(candidate, cloud) / area * 100;
+            });
+            if (score < bestCandidate.score) bestCandidate = { left, top, score };
+          }));
+
+          callout.style.left = `${bestCandidate.left}px`;
+          callout.style.top = `${bestCandidate.top}px`;
           callout.style.bottom = 'auto';
+          const cloud = {
+            left: overlayRect.left + bestCandidate.left,
+            top: overlayRect.top + bestCandidate.top,
+            right: overlayRect.left + bestCandidate.left + calloutRect.width,
+            bottom: overlayRect.top + bestCandidate.top + calloutRect.height
+          };
+          occupiedClouds.push(cloud);
+
+          const dx = targetCenterX - (bestCandidate.left + calloutRect.width / 2);
+          const dy = targetCenterY - (bestCandidate.top + calloutRect.height / 2);
+          const targetVisible = {
+            left: clamp(targetRect.left - overlayRect.left, 0, overlayRect.width),
+            right: clamp(targetRect.right - overlayRect.left, 0, overlayRect.width),
+            top: clamp(targetRect.top - overlayRect.top, 0, overlayRect.height),
+            bottom: clamp(targetRect.bottom - overlayRect.top, 0, overlayRect.height)
+          };
+          let startX, startY, endX, endY;
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            const towardRight = dx > 0;
+            startX = bestCandidate.left + (towardRight ? calloutRect.width : 0);
+            startY = bestCandidate.top + calloutRect.height / 2;
+            endX = towardRight ? targetVisible.left : targetVisible.right;
+            endY = clamp(targetCenterY, targetVisible.top, targetVisible.bottom);
+          } else {
+            const towardBottom = dy > 0;
+            startX = bestCandidate.left + calloutRect.width / 2;
+            startY = bestCandidate.top + (towardBottom ? calloutRect.height : 0);
+            endX = clamp(targetCenterX, targetVisible.left, targetVisible.right);
+            endY = towardBottom ? targetVisible.top : targetVisible.bottom;
+          }
+          const lineX = endX - startX;
+          const lineY = endY - startY;
+          const lineLength = Math.max(1, Math.hypot(lineX, lineY));
+          const curveOffset = Math.min(80, Math.max(32, lineLength * 0.35));
+          const normalX = -lineY / lineLength * curveOffset;
+          const normalY = lineX / lineLength * curveOffset;
+          const controlX = clamp((startX + endX) / 2 + normalX, 4, overlayRect.width - 4);
+          const controlY = clamp((startY + endY) / 2 + normalY, 4, overlayRect.height - 4);
+          const color = step.arrows[index].tone === 'coral' ? '#b85f28' : '#183147';
+          const path = `M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${controlX.toFixed(1)} ${controlY.toFixed(1)}, ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+          connectorPaths.push(`
+            <defs>
+              <marker id="callout-arrow-${index}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M1 1L7 4L1 7" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <path class="callout-connector" d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="0.1 6" stroke-linecap="round" marker-end="url(#callout-arrow-${index})"/>
+          `);
         });
+        connectorSvg.setAttribute('viewBox', `0 0 ${overlayRect.width} ${overlayRect.height}`);
+        connectorSvg.innerHTML = connectorPaths.join('');
       };
 
-      const transitionStartedAt = performance.now();
-      const trackCalloutsDuringTransition = () => {
-        if (!overlay.isConnected || !callouts.some((callout) => overlay.contains(callout))) return;
-        alignCallouts();
-        if (performance.now() - transitionStartedAt < 700) {
-          requestAnimationFrame(trackCalloutsDuringTransition);
+      setTimeout(() => {
+        if (overlay.isConnected && callouts.some((callout) => overlay.contains(callout))) {
+          alignCallouts();
+          overlay.classList.remove('invisible');
         }
-      };
-      requestAnimationFrame(trackCalloutsDuringTransition);
+      }, 600);
     }
 
     function renderDetailCard(step) {
