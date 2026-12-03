@@ -395,6 +395,41 @@
         const viewport = document.getElementById('phoneViewport');
         const connectorSvg = overlay.querySelector('#calloutConnectors');
         if (!viewport || !connectorSvg) return;
+        if (step.id === 2
+          && overlayRect.width < callouts.reduce((total, callout) => total + callout.getBoundingClientRect().width, 0) + 24) {
+          callouts.forEach((callout) => {
+            callout.style.width = 'calc((100% - 24px) / 2)';
+          });
+        }
+        let headerBluePlacement = null;
+        if ((step.id === 7 || step.id === 9) && callouts.length > 1) {
+          const titleText = step.id === 7 ? 'Property structure' : 'Rental details';
+          const titleElement = [...viewport.querySelectorAll('span')]
+            .find((element) => element.textContent.trim() === titleText);
+          const appTitle = [...viewport.querySelectorAll('span')]
+            .find((element) => element.textContent.trim() === 'Add Property');
+          if (titleElement && appTitle) {
+            const header = titleElement.parentElement.parentElement.parentElement;
+            const closeIcon = header.children[0].lastElementChild;
+            const stepIcon = header.children[1].lastElementChild;
+            const labelRight = Math.max(
+              titleElement.getBoundingClientRect().right,
+              appTitle.getBoundingClientRect().right
+            ) - overlayRect.left + 6;
+            const iconLeft = Math.min(
+              closeIcon.getBoundingClientRect().left,
+              stepIcon.getBoundingClientRect().left
+            ) - overlayRect.left - 6;
+            const headerWidth = iconLeft - labelRight;
+            if (headerWidth >= 95) {
+              const calloutWidth = callouts[1].getBoundingClientRect().width;
+              if (headerWidth < calloutWidth) {
+                callouts[1].style.width = `${headerWidth}px`;
+              }
+              headerBluePlacement = { left: labelRight, top: 6 };
+            }
+          }
+        }
 
         const hasArea = (rect) => rect.width > 0 && rect.height > 0
           && rect.right > overlayRect.left && rect.left < overlayRect.right
@@ -464,6 +499,40 @@
             if (score < bestCandidate.score) bestCandidate = { left, top, score };
           }));
 
+          if (step.id === 1 && index === 0) {
+            const brand = viewport.querySelector('img[alt="Nestni logo"]');
+            if (brand) {
+              const brandRect = brand.parentElement.getBoundingClientRect();
+              const clearTop = brandRect.bottom - overlayRect.top + 8;
+              bestCandidate.top = clamp(Math.max(bestCandidate.top, clearTop), 6, maxTop);
+            }
+          } else if (step.id === 6) {
+            const offset = overlayRect.width < 300 ? 6 : 14;
+            bestCandidate.top = clamp(bestCandidate.top + (index === 0 ? offset : -offset), 6, maxTop);
+          } else if (step.id === 3 && index === 0) {
+            const dropdownRect = target.parentElement.getBoundingClientRect();
+            bestCandidate.left = clamp(targetCenterX - calloutRect.width / 2, 6, maxLeft);
+            bestCandidate.top = clamp(dropdownRect.bottom - overlayRect.top + 12, 6, maxTop);
+          } else if (step.id === 2 && index === 1) {
+            const firstCallout = callouts[0];
+            const firstRect = firstCallout.getBoundingClientRect();
+            if (overlayRect.width >= firstRect.width + calloutRect.width + 24) {
+              bestCandidate.left = maxLeft;
+              bestCandidate.top = parseFloat(firstCallout.style.top);
+            }
+          } else if (headerBluePlacement && index === 1) {
+            bestCandidate.left = headerBluePlacement.left;
+            bestCandidate.top = headerBluePlacement.top;
+          } else if (step.id === 10 && index === 0) {
+            const chargesLabel = [...viewport.querySelectorAll('span')]
+              .find((element) => element.textContent.trim() === 'Separate charges');
+            if (chargesLabel) {
+              const chargesRect = chargesLabel.parentElement.getBoundingClientRect();
+              bestCandidate.top = clamp(chargesRect.bottom - overlayRect.top + 12, 6, maxTop);
+            }
+            bestCandidate.left = clamp(targetCenterX - calloutRect.width / 2, 6, maxLeft);
+          }
+
           callout.style.left = `${bestCandidate.left}px`;
           callout.style.top = `${bestCandidate.top}px`;
           callout.style.bottom = 'auto';
@@ -484,7 +553,13 @@
             bottom: clamp(targetRect.bottom - overlayRect.top, 0, overlayRect.height)
           };
           let startX, startY, endX, endY;
-          if (Math.abs(dx) >= Math.abs(dy)) {
+          const headerBlueArrow = headerBluePlacement && index === 1;
+          if (headerBlueArrow) {
+            startX = bestCandidate.left + calloutRect.width - 18;
+            startY = bestCandidate.top + calloutRect.height;
+            endX = clamp(targetVisible.right - 10, targetVisible.left, targetVisible.right);
+            endY = targetVisible.top;
+          } else if (Math.abs(dx) >= Math.abs(dy)) {
             const towardRight = dx > 0;
             startX = bestCandidate.left + (towardRight ? calloutRect.width : 0);
             startY = bestCandidate.top + calloutRect.height / 2;
@@ -500,11 +575,27 @@
           const lineX = endX - startX;
           const lineY = endY - startY;
           const lineLength = Math.max(1, Math.hypot(lineX, lineY));
-          const curveOffset = Math.min(80, Math.max(32, lineLength * 0.35));
-          const normalX = -lineY / lineLength * curveOffset;
-          const normalY = lineX / lineLength * curveOffset;
-          const controlX = clamp((startX + endX) / 2 + normalX, 4, overlayRect.width - 4);
-          const controlY = clamp((startY + endY) / 2 + normalY, 4, overlayRect.height - 4);
+          const curveOffset = step.id === 6
+            ? Math.min(96, Math.max(48, lineLength * 0.42))
+            : headerBlueArrow
+              ? Math.min(60, Math.max(32, lineLength * 0.2))
+            : step.id === 2 && index === 1
+              ? Math.min(80, Math.max(42, lineLength * 0.42))
+            : Math.min(80, Math.max(32, lineLength * 0.35));
+          const curveDirection = step.id === 6 && index === 1 ? -1 : 1;
+          const normalX = -lineY / lineLength * curveOffset * curveDirection;
+          const normalY = lineX / lineLength * curveOffset * curveDirection;
+          const controlX = headerBlueArrow
+            ? clamp(Math.max(startX, endX) + 24, 4, overlayRect.width - 4)
+            : clamp((startX + endX) / 2 + normalX, 4, overlayRect.width - 4);
+          const middleY = (startY + endY) / 2;
+          const curvesUpward = step.id === 3 && index === 0;
+          const curvesDownward = (step.id === 10 && index === 0) || headerBlueArrow;
+          const controlY = clamp(curvesUpward
+            ? Math.min(middleY + normalY, middleY - Math.min(36, Math.abs(lineY) * 0.45))
+            : curvesDownward
+              ? Math.max(middleY + normalY, middleY + Math.min(30, Math.abs(lineY) * 0.4))
+            : middleY + normalY, 4, overlayRect.height - 4);
           const color = step.arrows[index].tone === 'coral' ? '#b85f28' : '#183147';
           const path = `M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${controlX.toFixed(1)} ${controlY.toFixed(1)}, ${endX.toFixed(1)} ${endY.toFixed(1)}`;
           connectorPaths.push(`
