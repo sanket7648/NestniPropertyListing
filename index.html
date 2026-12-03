@@ -180,8 +180,8 @@
           <!-- Content injected dynamically by JS -->
         </div>
 
-        <!-- Floating directional arrows and cloud-shaped instructions, constrained to the phone screen -->
-        <div id="calloutOverlayLayer" class="pointer-events-none absolute left-[6px] right-[6px] top-[26px] bottom-[6px] z-30 overflow-hidden">
+        <!-- Floating directional arrows and instructions, aligned 1:1 with the phone viewport -->
+        <div id="calloutOverlayLayer" class="pointer-events-none absolute left-0 right-0 top-5 bottom-0 z-30 overflow-hidden rounded-b-[1.55rem]">
           <!-- Dynamic directional arrows & labels injected per step -->
         </div>
       </div>
@@ -364,43 +364,76 @@
     let autoPlayTimer = null;
     let typingTimer = null;
     let showCompletedOverlay = false;
+    let activeAlignCallouts = null;
+
+    /**
+     * Measures an element's resting bounding box relative to #phoneViewport,
+     * completely immune to CSS transform entrance animations so callouts render immediately.
+     */
+    function getRectRelativeToContainer(el, container) {
+      let left = 0;
+      let top = 0;
+      let cur = el;
+      while (cur && cur !== container) {
+        left += cur.offsetLeft;
+        top += cur.offsetTop;
+        cur = cur.offsetParent;
+      }
+      if (container.contains(el)) {
+        left -= container.scrollLeft;
+        top -= container.scrollTop;
+      }
+      return {
+        left,
+        top,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+        right: left + el.offsetWidth,
+        bottom: top + el.offsetHeight
+      };
+    }
 
     function renderCalloutArrows(step) {
       const overlay = document.getElementById('calloutOverlayLayer');
       if (!overlay) return;
       if (showCompletedOverlay || !step.arrows || !step.arrows.length) {
         overlay.innerHTML = '';
-        overlay.classList.remove('invisible');
+        activeAlignCallouts = null;
         return;
       }
 
-      overlay.classList.add('invisible');
       overlay.innerHTML = '<svg id="calloutConnectors" class="absolute inset-0 z-0 h-full w-full" aria-hidden="true"></svg>'
         + step.arrows.map((a, index) => {
-        const isCoral = a.tone === 'coral';
-        return `
-          <div data-callout-index="${index}" class="callout-oval absolute left-0 top-0 z-10 text-white text-center" style="--callout-fill: ${isCoral ? '#b85f28' : '#183147'}">
+          const isCoral = a.tone === 'coral';
+          return `
+            <div data-callout-index="${index}" class="callout-oval absolute left-0 top-0 z-10 text-white text-center" style="--callout-fill: ${isCoral ? '#b85f28' : '#183147'}">
               <div class="callout-copy relative z-10">
                 <p class="text-[11px] font-bold leading-tight">${a.label}</p>
                 <p class="text-[10px] opacity-90 leading-tight mt-0.5">${a.sub}</p>
               </div>
-          </div>
-        `;
-      }).join('');
+            </div>
+          `;
+        }).join('');
 
       const callouts = [...overlay.querySelectorAll('[data-callout-index]')];
       const targets = [...document.querySelectorAll('#phoneViewport .target-highlight')];
+
       const alignCallouts = () => {
-        const overlayRect = overlay.getBoundingClientRect();
         const viewport = document.getElementById('phoneViewport');
         const connectorSvg = overlay.querySelector('#calloutConnectors');
         if (!viewport || !connectorSvg) return;
+
+        const overlayW = overlay.clientWidth;
+        const overlayH = overlay.clientHeight;
+        const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
         if (step.id === 2
-          && overlayRect.width < callouts.reduce((total, callout) => total + callout.getBoundingClientRect().width, 0) + 24) {
+          && overlayW < callouts.reduce((total, callout) => total + callout.offsetWidth, 0) + 24) {
           callouts.forEach((callout) => {
             callout.style.width = 'calc((100% - 24px) / 2)';
           });
         }
+
         let headerBluePlacement = null;
         if ((step.id === 7 || step.id === 9) && callouts.length > 1) {
           const titleText = step.id === 7 ? 'Property structure' : 'Rental details';
@@ -413,16 +446,16 @@
             const closeIcon = header.children[0].lastElementChild;
             const stepIcon = header.children[1].lastElementChild;
             const labelRight = Math.max(
-              titleElement.getBoundingClientRect().right,
-              appTitle.getBoundingClientRect().right
-            ) - overlayRect.left + 6;
+              getRectRelativeToContainer(titleElement, viewport).right,
+              getRectRelativeToContainer(appTitle, viewport).right
+            ) + 6;
             const iconLeft = Math.min(
-              closeIcon.getBoundingClientRect().left,
-              stepIcon.getBoundingClientRect().left
-            ) - overlayRect.left - 6;
+              getRectRelativeToContainer(closeIcon, viewport).left,
+              getRectRelativeToContainer(stepIcon, viewport).left
+            ) - 6;
             const headerWidth = iconLeft - labelRight;
             if (headerWidth >= 95) {
-              const calloutWidth = callouts[1].getBoundingClientRect().width;
+              const calloutWidth = callouts[1].offsetWidth;
               callouts[1].style.width = `${Math.min(headerWidth, calloutWidth)}px`;
               callouts[1].style.padding = '8px';
               headerBluePlacement = { left: labelRight, top: 6 };
@@ -431,25 +464,28 @@
         }
 
         const hasArea = (rect) => rect.width > 0 && rect.height > 0
-          && rect.right > overlayRect.left && rect.left < overlayRect.right
-          && rect.bottom > overlayRect.top && rect.top < overlayRect.bottom;
+          && rect.right > 0 && rect.left < overlayW
+          && rect.bottom > 0 && rect.top < overlayH;
+
         const textAndControlElements = [...viewport.querySelectorAll('*')].filter((element) => {
           const hasOwnText = element.children.length === 0 && element.textContent.trim();
           const isControl = element.matches('button, input, select, textarea, [role="button"], label, h1, h2, h3, p');
           return hasOwnText || isControl;
         });
-        // Prefer visible gaps without hiding existing instructions or controls.
+
         const obstacles = textAndControlElements
           .map((element) => {
-            const rect = element.getBoundingClientRect();
+            const rect = getRectRelativeToContainer(element, viewport);
             const weight = element.matches('button, input, select, textarea, [role="button"]') ? 1000 : 20;
             return { rect, weight };
           })
           .filter(({ rect }) => hasArea(rect));
+
         targets.forEach((target) => {
-          const rect = target.getBoundingClientRect();
+          const rect = getRectRelativeToContainer(target, viewport);
           if (hasArea(rect)) obstacles.push({ rect, weight: 1000 });
         });
+
         const occupiedClouds = [];
         const connectorPaths = [];
         const overlapArea = (a, b) => {
@@ -457,18 +493,19 @@
           const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
           return width * height;
         };
-        const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
         callouts.forEach((callout, index) => {
           const target = targets[index];
           if (!target || !overlay.contains(callout)) return;
 
-          const targetRect = target.getBoundingClientRect();
-          const calloutRect = callout.getBoundingClientRect();
-          const maxLeft = Math.max(6, overlayRect.width - calloutRect.width - 6);
-          const maxTop = Math.max(6, overlayRect.height - calloutRect.height - 6);
-          const targetCenterX = clamp(targetRect.left + targetRect.width / 2 - overlayRect.left, 0, overlayRect.width);
-          const targetCenterY = clamp(targetRect.top + targetRect.height / 2 - overlayRect.top, 0, overlayRect.height);
+          const targetRect = getRectRelativeToContainer(target, viewport);
+          const cw = callout.offsetWidth;
+          const ch = callout.offsetHeight;
+          const maxLeft = Math.max(6, overlayW - cw - 6);
+          const maxTop = Math.max(6, overlayH - ch - 6);
+          const targetCenterX = clamp(targetRect.left + targetRect.width / 2, 0, overlayW);
+          const targetCenterY = clamp(targetRect.top + targetRect.height / 2, 0, overlayH);
+
           const candidateLefts = callouts.length > 1
             ? [...new Set([6, maxLeft])]
             : [...new Set([6, maxLeft / 2 + 3, maxLeft])];
@@ -476,24 +513,19 @@
           for (let top = 6; top <= maxTop; top += 16) {
             candidateTops.push(top);
           }
-          candidateTops.push(maxTop, clamp(targetCenterY - calloutRect.height / 2, 6, maxTop));
+          candidateTops.push(maxTop, clamp(targetCenterY - ch / 2, 6, maxTop));
 
           let bestCandidate = { left: 6, top: 6, score: Infinity };
           candidateTops.forEach((top) => candidateLefts.forEach((left) => {
-            const candidate = {
-              left: overlayRect.left + left,
-              top: overlayRect.top + top,
-              right: overlayRect.left + left + calloutRect.width,
-              bottom: overlayRect.top + top + calloutRect.height
-            };
-            const area = calloutRect.width * calloutRect.height;
-            let score = Math.hypot(left + calloutRect.width / 2 - targetCenterX, top + calloutRect.height / 2 - targetCenterY)
-              / Math.hypot(overlayRect.width, overlayRect.height);
+            const candidate = { left, top, right: left + cw, bottom: top + ch };
+            const area = cw * ch;
+            let score = Math.hypot(left + cw / 2 - targetCenterX, top + ch / 2 - targetCenterY)
+              / Math.hypot(overlayW, overlayH);
             obstacles.forEach(({ rect, weight }) => {
-              score += overlapArea(candidate, rect) / area * weight * 20;
+              score += (overlapArea(candidate, rect) / area) * weight * 20;
             });
             occupiedClouds.forEach((cloud) => {
-              score += overlapArea(candidate, cloud) / area * 100;
+              score += (overlapArea(candidate, cloud) / area) * 100;
             });
             if (score < bestCandidate.score) bestCandidate = { left, top, score };
           }));
@@ -501,21 +533,20 @@
           if (step.id === 1 && index === 0) {
             const brand = viewport.querySelector('img[alt="Nestni logo"]');
             if (brand) {
-              const brandRect = brand.parentElement.getBoundingClientRect();
-              const clearTop = brandRect.bottom - overlayRect.top + 8;
+              const brandRect = getRectRelativeToContainer(brand.parentElement, viewport);
+              const clearTop = brandRect.bottom + 8;
               bestCandidate.top = clamp(Math.max(bestCandidate.top, clearTop), 6, maxTop);
             }
           } else if (step.id === 6) {
-            const offset = overlayRect.width < 300 ? 6 : 14;
+            const offset = overlayW < 300 ? 6 : 14;
             bestCandidate.top = clamp(bestCandidate.top + (index === 0 ? offset : -offset), 6, maxTop);
           } else if (step.id === 3 && index === 0) {
-            const dropdownRect = target.parentElement.getBoundingClientRect();
-            bestCandidate.left = clamp(targetCenterX - calloutRect.width / 2, 6, maxLeft);
-            bestCandidate.top = clamp(dropdownRect.bottom - overlayRect.top + 12, 6, maxTop);
+            const dropdownRect = getRectRelativeToContainer(target.parentElement, viewport);
+            bestCandidate.left = clamp(targetCenterX - cw / 2, 6, maxLeft);
+            bestCandidate.top = clamp(dropdownRect.bottom + 12, 6, maxTop);
           } else if (step.id === 2 && index === 1) {
             const firstCallout = callouts[0];
-            const firstRect = firstCallout.getBoundingClientRect();
-            if (overlayRect.width >= firstRect.width + calloutRect.width + 24) {
+            if (overlayW >= firstCallout.offsetWidth + cw + 24) {
               bestCandidate.left = maxLeft;
               bestCandidate.top = parseFloat(firstCallout.style.top);
             }
@@ -526,51 +557,56 @@
             const chargesLabel = [...viewport.querySelectorAll('span')]
               .find((element) => element.textContent.trim() === 'Separate charges');
             if (chargesLabel) {
-              const chargesRect = chargesLabel.parentElement.getBoundingClientRect();
-              bestCandidate.top = clamp(chargesRect.bottom - overlayRect.top + 12, 6, maxTop);
+              const chargesRect = getRectRelativeToContainer(chargesLabel.parentElement, viewport);
+              bestCandidate.top = clamp(chargesRect.bottom + 12, 6, maxTop);
             }
-            bestCandidate.left = clamp(targetCenterX - calloutRect.width / 2, 6, maxLeft);
+            bestCandidate.left = clamp(targetCenterX - cw / 2, 6, maxLeft);
           }
 
           callout.style.left = `${bestCandidate.left}px`;
           callout.style.top = `${bestCandidate.top}px`;
           callout.style.bottom = 'auto';
-          const cloud = {
-            left: overlayRect.left + bestCandidate.left,
-            top: overlayRect.top + bestCandidate.top,
-            right: overlayRect.left + bestCandidate.left + calloutRect.width,
-            bottom: overlayRect.top + bestCandidate.top + calloutRect.height
-          };
-          occupiedClouds.push(cloud);
 
-          const dx = targetCenterX - (bestCandidate.left + calloutRect.width / 2);
-          const dy = targetCenterY - (bestCandidate.top + calloutRect.height / 2);
+          occupiedClouds.push({
+            left: bestCandidate.left,
+            top: bestCandidate.top,
+            right: bestCandidate.left + cw,
+            bottom: bestCandidate.top + ch
+          });
+
+          const dx = targetCenterX - (bestCandidate.left + cw / 2);
+          const dy = targetCenterY - (bestCandidate.top + ch / 2);
           const targetVisible = {
-            left: clamp(targetRect.left - overlayRect.left, 0, overlayRect.width),
-            right: clamp(targetRect.right - overlayRect.left, 0, overlayRect.width),
-            top: clamp(targetRect.top - overlayRect.top, 0, overlayRect.height),
-            bottom: clamp(targetRect.bottom - overlayRect.top, 0, overlayRect.height)
+            left: clamp(targetRect.left, 0, overlayW),
+            right: clamp(targetRect.right, 0, overlayW),
+            top: clamp(targetRect.top, 0, overlayH),
+            bottom: clamp(targetRect.bottom, 0, overlayH)
           };
+
+          // 5px outer margin so the arrowhead touches the outer border of the highlight ring without entering the box
+          const borderOutset = 5;
           let startX, startY, endX, endY;
           const headerBlueArrow = headerBluePlacement && index === 1;
+
           if (headerBlueArrow) {
-            startX = bestCandidate.left + calloutRect.width - 18;
-            startY = bestCandidate.top + calloutRect.height;
+            startX = bestCandidate.left + cw - 18;
+            startY = bestCandidate.top + ch;
             endX = clamp(targetVisible.right - 10, targetVisible.left, targetVisible.right);
-            endY = targetVisible.top;
+            endY = clamp(targetVisible.top - borderOutset, 4, overlayH - 4);
           } else if (Math.abs(dx) >= Math.abs(dy)) {
             const towardRight = dx > 0;
-            startX = bestCandidate.left + (towardRight ? calloutRect.width : 0);
-            startY = bestCandidate.top + calloutRect.height / 2;
-            endX = towardRight ? targetVisible.left : targetVisible.right;
+            startX = bestCandidate.left + (towardRight ? cw : 0);
+            startY = bestCandidate.top + ch / 2;
+            endX = clamp(towardRight ? targetVisible.left - borderOutset : targetVisible.right + borderOutset, 4, overlayW - 4);
             endY = clamp(targetCenterY, targetVisible.top, targetVisible.bottom);
           } else {
             const towardBottom = dy > 0;
-            startX = bestCandidate.left + calloutRect.width / 2;
-            startY = bestCandidate.top + (towardBottom ? calloutRect.height : 0);
+            startX = bestCandidate.left + cw / 2;
+            startY = bestCandidate.top + (towardBottom ? ch : 0);
             endX = clamp(targetCenterX, targetVisible.left, targetVisible.right);
-            endY = towardBottom ? targetVisible.top : targetVisible.bottom;
+            endY = clamp(towardBottom ? targetVisible.top - borderOutset : targetVisible.bottom + borderOutset, 4, overlayH - 4);
           }
+
           const lineX = endX - startX;
           const lineY = endY - startY;
           const lineLength = Math.max(1, Math.hypot(lineX, lineY));
@@ -582,11 +618,11 @@
               ? Math.min(80, Math.max(42, lineLength * 0.42))
             : Math.min(80, Math.max(32, lineLength * 0.35));
           const curveDirection = step.id === 6 && index === 1 ? -1 : 1;
-          const normalX = -lineY / lineLength * curveOffset * curveDirection;
-          const normalY = lineX / lineLength * curveOffset * curveDirection;
+          const normalX = (-lineY / lineLength) * curveOffset * curveDirection;
+          const normalY = (lineX / lineLength) * curveOffset * curveDirection;
           const controlX = headerBlueArrow
-            ? clamp(Math.max(startX, endX) + 24, 4, overlayRect.width - 4)
-            : clamp((startX + endX) / 2 + normalX, 4, overlayRect.width - 4);
+            ? clamp(Math.max(startX, endX) + 24, 4, overlayW - 4)
+            : clamp((startX + endX) / 2 + normalX, 4, overlayW - 4);
           const middleY = (startY + endY) / 2;
           const curvesUpward = step.id === 3 && index === 0;
           const curvesDownward = (step.id === 10 && index === 0) || headerBlueArrow;
@@ -594,7 +630,8 @@
             ? Math.min(middleY + normalY, middleY - Math.min(36, Math.abs(lineY) * 0.45))
             : curvesDownward
               ? Math.max(middleY + normalY, middleY + Math.min(30, Math.abs(lineY) * 0.4))
-            : middleY + normalY, 4, overlayRect.height - 4);
+            : middleY + normalY, 4, overlayH - 4);
+
           const color = step.arrows[index].tone === 'coral' ? '#b85f28' : '#183147';
           const path = `M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${controlX.toFixed(1)} ${controlY.toFixed(1)}, ${endX.toFixed(1)} ${endY.toFixed(1)}`;
           connectorPaths.push(`
@@ -606,16 +643,29 @@
             <path class="callout-connector" d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="0.1 6" stroke-linecap="round" marker-end="url(#callout-arrow-${index})"/>
           `);
         });
-        connectorSvg.setAttribute('viewBox', `0 0 ${overlayRect.width} ${overlayRect.height}`);
+
+        connectorSvg.setAttribute('viewBox', `0 0 ${overlayW} ${overlayH}`);
         connectorSvg.innerHTML = connectorPaths.join('');
       };
 
-      setTimeout(() => {
-        if (overlay.isConnected && callouts.some((callout) => overlay.contains(callout))) {
+      activeAlignCallouts = alignCallouts;
+
+      // Render immediately on the very next paint frame (zero delay)
+      requestAnimationFrame(() => {
+        if (overlay.isConnected && activeAlignCallouts === alignCallouts) {
           alignCallouts();
-          overlay.classList.remove('invisible');
         }
-      }, 600);
+      });
+
+      const viewport = document.getElementById('phoneViewport');
+      if (viewport && !viewport.dataset.calloutReflowAttached) {
+        viewport.dataset.calloutReflowAttached = 'true';
+        const handleReflow = () => {
+          if (typeof activeAlignCallouts === 'function') activeAlignCallouts();
+        };
+        viewport.addEventListener('scroll', handleReflow, { passive: true });
+        window.addEventListener('resize', handleReflow);
+      }
     }
 
     function renderDetailCard(step) {
@@ -680,6 +730,7 @@
       const vp = document.getElementById('phoneViewport');
       if (!vp) return;
       if (typingTimer) clearInterval(typingTimer);
+      vp.scrollTop = 0;
 
       if (index === 0) {
         vp.innerHTML = `
